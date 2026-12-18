@@ -65,6 +65,7 @@ export default function AiAssistant() {
   const recognitionRef = useRef(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [failedMessage, setFailedMessage] = useState('')
   const [listError, setListError] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [renaming, setRenaming] = useState(null)
@@ -295,6 +296,7 @@ export default function AiAssistant() {
     if (!message || busy) return
     setInput('')
     setError(null)
+    setFailedMessage('')
     setBusy(true)
     setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: 'user', content: message }])
     try {
@@ -307,6 +309,7 @@ export default function AiAssistant() {
     } catch (e) {
       setMessages((m) => m.slice(0, -1))
       setInput(message)
+      setFailedMessage(message)
       if (e instanceof AiNotConfiguredError) setStatus({ reachable: true, configured: false })
       else setError(e instanceof AiError ? e.message : friendlyError(e))
     } finally {
@@ -377,7 +380,7 @@ export default function AiAssistant() {
           {loadingConv ? (
             <Spinner />
           ) : messages.length === 0 ? (
-            <div className="premium-ai-welcome py-6 text-center">
+            <div className="premium-ai-welcome mx-auto w-full max-w-3xl rounded-3xl border border-slate-200/80 bg-white/70 px-4 py-7 text-center shadow-sm dark:border-white/10 dark:bg-surface-dark/70 sm:px-6 sm:py-8">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200">
                 <Sparkles size={26} aria-hidden="true" />
               </div>
@@ -385,9 +388,9 @@ export default function AiAssistant() {
               <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
                 {tr('Choose which personal data categories to share above. Changes are only made after you confirm them.')}
               </p>
-              <div className="mx-auto mt-5 grid max-w-md gap-2">
+              <div className="mx-auto mt-6 grid w-full max-w-2xl grid-cols-1 gap-2 text-left sm:grid-cols-2">
                 {SUGGESTED.map((p) => (
-                  <button key={p} type="button" disabled={busy || notConfigured} onClick={() => send(p)} className="btn btn-secondary justify-start text-left !font-medium">
+                  <button key={p} type="button" disabled={busy || notConfigured} onClick={() => send(p)} className="btn btn-secondary min-h-[52px] justify-start whitespace-normal rounded-2xl px-4 py-3 text-left !font-medium leading-snug transition-colors hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-500/10">
                     {p}
                   </button>
                 ))}
@@ -414,7 +417,16 @@ export default function AiAssistant() {
           )}
 
           {busy && <p className="text-sm text-slate-500">{tr('Thinking...')}</p>}
-          {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
+          {error && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+              <span className="min-w-0 flex-1">{error}</span>
+              {failedMessage && !notConfigured && (
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => send(failedMessage)} className="shrink-0">
+                  {tr('Retry')}
+                </Button>
+              )}
+            </div>
+          )}
           <p className="pt-2 text-xs text-slate-500 dark:text-slate-400">
             {tr('AI can make mistakes. Financial comments are general guidance, not professional financial advice.')}
           </p>
@@ -454,9 +466,9 @@ export default function AiAssistant() {
             </p>
           )}
 
-          <form onSubmit={(e) => { e.preventDefault(); send(input) }} className="flex gap-2">
+          <form onSubmit={(e) => { e.preventDefault(); send(input) }} className="flex min-w-0 gap-2">
             <label htmlFor="ai-input" className="sr-only">{tr('Message')}</label>
-            <input id="ai-input" className="input" placeholder={tr('Ask about your day, money or goals')} maxLength={4000} value={input} onChange={(e) => setInput(e.target.value)} />
+            <input id="ai-input" className="input min-w-0 flex-1" placeholder={tr('Ask about your day, money or goals')} maxLength={4000} value={input} onChange={(e) => setInput(e.target.value)} />
             <Button type="submit" disabled={!input.trim() || busy || notConfigured} aria-label={tr('Send')} className="!px-4"><Send size={20} aria-hidden="true" /></Button>
           </form>
         </div>
