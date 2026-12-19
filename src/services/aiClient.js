@@ -219,3 +219,39 @@ export async function getAiDiagnostics() {
     return null
   }
 }
+
+
+/** Sends a WhatsApp-style MediaRecorder audio file to the authenticated server transcription endpoint. */
+export async function transcribeAiAudio(file) {
+  const { url } = endpoint()
+  if (!url) throw new AiUnavailableError(notSetUp())
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw new AiError(aiErrorMessage('unauthorized'))
+  const transcribeUrl = url.replace(/\/ai-chat\/?$/, '/ai-transcribe')
+  let res
+  try {
+    res = await fetch(transcribeUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    })
+  } catch {
+    throw new AiUnavailableError(tr('Could not reach the server. Check your connection and try again.'))
+  }
+  let body = null
+  try { body = await res.json() } catch { /* non-JSON server response */ }
+  if (!res.ok) {
+    const messages = {
+      unsupported_audio: 'This recording format is not supported. Please record again.',
+      transcription_unavailable: 'Voice transcription is temporarily unavailable. Please try again.',
+      empty_transcript: 'I could not hear clear speech. Please try recording again.',
+      too_large: 'That recording is larger than 5 MB.',
+      ai_disabled: 'AI is turned off in your settings.',
+    }
+    throw new AiError(tr(messages[body?.error] || aiErrorMessage(body?.error)))
+  }
+  const transcript = typeof body?.transcript === 'string' ? body.transcript.trim() : ''
+  if (!transcript) throw new AiError(tr('I could not hear clear speech. Please try recording again.'))
+  return { transcript }
+}

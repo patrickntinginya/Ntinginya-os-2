@@ -1323,4 +1323,8 @@ export default {
   "Speak": "Ongea",
   "Voice output on": "Usomaji wa majibu kwa sauti umewashwa",
   "Voice output off": "Usomaji wa majibu kwa sauti umezimwa",
+
+  "Voice transcription could not be completed. Please try again.": "Unukuzi wa sauti haujakamilika. Tafadhali jaribu tena.",
+  "Transcribing your recording…": "Tunabadilisha rekodi yako ya sauti kuwa maandishi…",
+  "I could not hear clear speech. Please try recording again.": "Sikuweza kusikia maneno yaliyo wazi. Tafadhali jaribu kurekodi tena.",
 }

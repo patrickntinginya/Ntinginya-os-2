@@ -97,3 +97,39 @@ export const gemini = {
     return { text, toolCalls, stopReason }
   },
 }
+
+
+export async function transcribeGeminiAudio({ apiKey, model = GEMINI_DEFAULT_MODEL, audio, mimeType, signal }) {
+  if (!apiKey) throw new ProviderError('not_ready')
+  if (!MODEL_PATTERN.test(model || '')) throw new ProviderError('bad_model', 'model')
+  if (!audio?.length || !mimeType) throw new ProviderError('bad_request')
+
+  let res
+  try {
+    res = await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [
+          { inlineData: { mimeType, data: audio.toString('base64') } },
+          { text: 'Transcribe the spoken words exactly. Preserve Kiswahili or English. Return only the transcript.' }
+        ] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 1024 }
+      })
+    })
+  } catch {
+    throw new ProviderError('network')
+  }
+
+  if (!res.ok) throw new ProviderError(
+    `provider_status_${res.status}`,
+    kindFromStatus(res.status)
+  )
+
+  const body = await res.json()
+  const parts = body?.candidates?.[0]?.content?.parts
+  return Array.isArray(parts)
+    ? parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join(' ').trim()
+    : ''
+}

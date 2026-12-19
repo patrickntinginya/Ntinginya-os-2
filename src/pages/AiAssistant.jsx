@@ -8,9 +8,10 @@ import ErrorState from '../components/ui/ErrorState'
 import Spinner from '../components/ui/Spinner'
 import AiActionCard from '../components/ai/AiActionCard'
 import AiContextSelector from '../components/ai/AiContextSelector'
+import VoiceRecorder from '../components/voice/VoiceRecorder'
 import {
   AiError, AiNotConfiguredError, deleteConversation, getAiStatus, listActionRequests,
-  listConversations, listMessages, renameConversation, sendToAssistant,
+  listConversations, listMessages, renameConversation, sendToAssistant, transcribeAiAudio,
 } from '../services/aiClient'
 import { friendlyError } from '../utils/format'
 import { getLang, localeOf, tr } from '../i18n'
@@ -61,6 +62,7 @@ export default function AiAssistant() {
   const [contextCategories, setContextCategories] = useState([])
   const [listening, setListening] = useState(false)
   const [speechError, setSpeechError] = useState(null)
+  const [transcribing, setTranscribing] = useState(false)
   const [voiceOutput, setVoiceOutput] = useState(true)
   const recognitionRef = useRef(null)
   const [busy, setBusy] = useState(false)
@@ -317,6 +319,19 @@ export default function AiAssistant() {
     }
   }
 
+  const sendVoiceRecording = async ({ file }) => {
+    setSpeechError(null)
+    setTranscribing(true)
+    try {
+      const { transcript } = await transcribeAiAudio(file)
+      await send(transcript)
+    } catch (e) {
+      setSpeechError(e instanceof Error ? e.message : tr('Voice transcription could not be completed. Please try again.'))
+    } finally {
+      setTranscribing(false)
+    }
+  }
+
   const doRename = async (e) => {
     e.preventDefault()
     try {
@@ -435,17 +450,7 @@ export default function AiAssistant() {
 
         <div className="premium-ai-composer sticky bottom-20 mt-4 space-y-2 bg-canvas pt-2 md:bottom-4 dark:bg-canvas-dark">
           <div className="premium-ai-controls flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={startVoiceInput}
-              disabled={busy}
-              aria-label={listening ? tr('Stop voice input') : tr('Start voice input')}
-              className="!px-3"
-            >
-              <Mic size={18} aria-hidden="true" />
-              {listening ? tr('Listening...') : tr('Speak')}
-            </Button>
+            <VoiceRecorder onSend={sendVoiceRecording} disabled={busy || transcribing || notConfigured} />
 
             <button
               type="button"
@@ -459,6 +464,8 @@ export default function AiAssistant() {
               {voiceOutput ? tr('Voice output on') : tr('Voice output off')}
             </button>
           </div>
+
+          {transcribing && <p role="status" className="text-sm text-slate-500">{tr('Transcribing your recording…')}</p>}
 
           {speechError && (
             <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
