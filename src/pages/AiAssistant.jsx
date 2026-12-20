@@ -9,9 +9,10 @@ import Spinner from '../components/ui/Spinner'
 import AiActionCard from '../components/ai/AiActionCard'
 import AiContextSelector from '../components/ai/AiContextSelector'
 import VoiceRecorder from '../components/voice/VoiceRecorder'
+import VoicePlayer from '../components/voice/VoicePlayer'
 import {
   AiError, AiNotConfiguredError, deleteConversation, getAiStatus, listActionRequests,
-  listConversations, listMessages, renameConversation, sendToAssistant, transcribeAiAudio,
+  listConversations, listMessages, renameConversation, sendToAssistant, transcribeAiAudio, generateAiVoice,
 } from '../services/aiClient'
 import { friendlyError } from '../utils/format'
 import { getLang, localeOf, tr } from '../i18n'
@@ -65,6 +66,8 @@ export default function AiAssistant() {
   const [transcribing, setTranscribing] = useState(false)
   const [voiceOutput, setVoiceOutput] = useState(true)
   const recognitionRef = useRef(null)
+  const voiceOutputRef = useRef(true)
+  const audioUrlsRef = useRef([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [failedMessage, setFailedMessage] = useState('')
@@ -189,32 +192,17 @@ export default function AiAssistant() {
     }
   }
 
-  const speakReply = async (text) => {
-    if (!voiceOutput || !text?.trim()) return
+  const createReplyAudio = async (text) => {
+    if (!voiceOutputRef.current || !text?.trim()) return null
 
-    if (isNativePlatform()) {
-      try {
-        const { TextToSpeech } = await import('@capacitor-community/text-to-speech')
-        await TextToSpeech.stop()
-        await TextToSpeech.speak({
-          text,
-          lang: localeOf(getLang()),
-          rate: 1,
-          pitch: 1,
-          volume: 1,
-        })
-      } catch {
-        setSpeechError(tr('Voice output could not be completed. Please try again.'))
-      }
-      return
+    try {
+      const url = await generateAiVoice(text)
+      audioUrlsRef.current.push(url)
+      return url
+    } catch {
+      setSpeechError(tr('AI voice could not be generated. Your text reply is still available.'))
+      return null
     }
-
-    if (!('speechSynthesis' in window)) return
-
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = localeOf(getLang())
-    window.speechSynthesis.speak(utterance)
   }
 
   useEffect(() => {
@@ -222,33 +210,18 @@ export default function AiAssistant() {
       recognitionRef.current?.stop()
 
       if (isNativePlatform()) {
-        Promise.all([
-          import('@capacitor-community/speech-recognition'),
-          import('@capacitor-community/text-to-speech'),
-        ]).then(([speech, tts]) => {
-          speech.SpeechRecognition.stop().catch(() => {})
-          tts.TextToSpeech.stop().catch(() => {})
-        }).catch(() => {})
+        import('@capacitor-community/speech-recognition')
+          .then(({ SpeechRecognition }) => SpeechRecognition.stop().catch(() => {}))
+          .catch(() => {})
       }
 
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-      }
+      audioUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      audioUrlsRef.current = []
     }
   }, [])
 
   useEffect(() => {
-    if (!voiceOutput) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-      }
-
-      if (isNativePlatform()) {
-        import('@capacitor-community/text-to-speech')
-          .then(({ TextToSpeech }) => TextToSpeech.stop())
-          .catch(() => {})
-      }
-    }
+    voiceOutputRef.current = voiceOutput
   }, [voiceOutput])
 
   const loadConversations = useCallback(async () => {
@@ -303,8 +276,23 @@ export default function AiAssistant() {
     setMessages((m) => [...m, { id: `tmp-${Date.now()}`, role: 'user', content: message }])
     try {
       const res = await sendToAssistant({ conversationId: active?.id, message, mode: 'chat', contextCategories })
-      setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: res.reply, via: res.fallback_used ? res.provider : null }])
-      speakReply(res.reply)
+      const replyId = `reply-${Date.now()}`
+      setMessages((m) => [...m, {
+        id: replyId,
+        role: 'assistant',
+        content: res.reply,
+        via: res.fallback_used ? res.provider : null,
+      }])
+
+      if (voiceOutputRef.current) {
+        const audioUrl = await createReplyAudio(res.reply)
+        if (audioUrl) {
+          setMessages((m) => m.map((item) =>
+            item.id === replyId ? { ...item, audioUrl } : item
+          ))
+        }
+      }
+
       setActions((a) => [...a, ...(res.actions || [])])
       if (!active) setActive({ id: res.conversation_id, title: message.slice(0, 60) })
       loadConversations()
@@ -420,6 +408,11 @@ export default function AiAssistant() {
                   {m.content}
                 </p>
                 {m.via && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr('Answered by {name} because the first AI service was unavailable.', { name: m.via === 'openrouter' ? 'OpenRouter' : 'Gemini' })}</p>}
+                {m.role === 'assistant' && m.audioUrl && voiceOutput && (
+                  <div className="mt-2 w-full max-w-[88%]">
+                    <VoicePlayer src={m.audioUrl} light label={tr('AI-generated voice reply')} />
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -455,7 +448,10 @@ export default function AiAssistant() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setVoiceOutput((enabled) => !enabled)}
+              onClick={() => setVoiceOutput((enabled) => {
+                voiceOutputRef.current = !enabled
+                return !enabled
+              })}
               aria-pressed={voiceOutput}
             >
               {voiceOutput

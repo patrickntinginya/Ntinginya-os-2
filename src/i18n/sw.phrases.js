@@ -1327,4 +1327,7 @@ export default {
   "Voice transcription could not be completed. Please try again.": "Unukuzi wa sauti haujakamilika. Tafadhali jaribu tena.",
   "Transcribing your recording…": "Tunabadilisha rekodi yako ya sauti kuwa maandishi…",
   "I could not hear clear speech. Please try recording again.": "Sikuweza kusikia maneno yaliyo wazi. Tafadhali jaribu kurekodi tena.",
+  "AI voice could not be generated. Your text reply is still available.": "Sauti ya AI haikuweza kutengenezwa. Jibu lako la maandishi bado linapatikana.",
+  "AI-generated voice reply": "Jibu la sauti lililotengenezwa na AI",
+  "AI voice returned an invalid audio file.": "AI imerudisha faili la sauti lisilo sahihi.",
 }

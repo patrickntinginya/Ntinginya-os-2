@@ -255,3 +255,53 @@ export async function transcribeAiAudio(file) {
   if (!transcript) throw new AiError(tr('I could not hear clear speech. Please try recording again.'))
   return { transcript }
 }
+
+/** Generates assistant speech on the server and returns a local WAV object URL. */
+export async function generateAiVoice(text) {
+  const { url } = endpoint()
+  if (!url) throw new AiUnavailableError(notSetUp())
+
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+
+  if (!token) throw new AiError(aiErrorMessage('unauthorized'))
+
+  const voiceUrl = url.replace(/\/ai-chat\/?$/, '/ai-voice')
+
+  let response
+  try {
+    response = await fetch(voiceUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text }),
+    })
+  } catch {
+    throw new AiUnavailableError(
+      tr('Could not reach the server. Check your connection and try again.'),
+    )
+  }
+
+  if (!response.ok) {
+    let body = null
+    try { body = await response.json() } catch {}
+
+    const messages = {
+      voice_unavailable: 'AI voice is temporarily unavailable. Your text reply is still available.',
+      rate_limited: 'The AI usage limit has been reached. Please try again later.',
+      ai_disabled: 'AI is turned off in your settings.',
+    }
+
+    throw new AiError(tr(messages[body?.error] || 'AI voice could not be generated.'))
+  }
+
+  const blob = await response.blob()
+
+  if (!blob.size || !blob.type.includes('audio')) {
+    throw new AiError(tr('AI voice returned an invalid audio file.'))
+  }
+
+  return URL.createObjectURL(blob)
+}
