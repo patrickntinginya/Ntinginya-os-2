@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { History, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, Mic, Volume2, VolumeX } from 'lucide-react'
+import { History, MessageSquarePlus, Pencil, Send, Sparkles, Trash2, Mic, Volume2, VolumeX, ShieldCheck } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
@@ -60,6 +60,7 @@ export default function AiAssistant() {
   const [actions, setActions] = useState([])
   const [loadingConv, setLoadingConv] = useState(false)
   const [input, setInput] = useState('')
+  const [personalDataOpen, setPersonalDataOpen] = useState(false)
   const [contextCategories, setContextCategories] = useState([])
   const [listening, setListening] = useState(false)
   const [speechError, setSpeechError] = useState(null)
@@ -377,7 +378,16 @@ export default function AiAssistant() {
         )}
         {listError && <div className="mb-4"><ErrorState message={listError} compact /></div>}
 
-        <div className="mb-4"><AiContextSelector categories={contextCategories} onChange={setContextCategories} /></div>
+        <div className="mb-3 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setPersonalDataOpen(true)}
+              className="btn btn-secondary inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
+            >
+              <ShieldCheck size={16} />
+              {tr('Personal data & privacy')}
+            </button>
+          </div>
 
         <div className="jarvis-conversation flex-1 space-y-4 rounded-3xl px-2 py-3 sm:px-4" aria-live="polite">
           {loadingConv ? (
@@ -389,11 +399,11 @@ export default function AiAssistant() {
               </div>
               <p className="text-xl font-semibold">{tr('How can I help you today?')}</p>
               <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
-                {tr('Choose which personal data categories to share above. Changes are only made after you confirm them.')}
+                {tr('Choose which personal data categories to share. Changes are only made after you confirm them.')}
               </p>
-              <div className="mx-auto mt-6 grid w-full max-w-2xl grid-cols-1 gap-2 text-left sm:grid-cols-2">
+              <div className="mx-auto mt-5 grid w-full max-w-2xl grid-cols-2 gap-2 text-left">
                 {SUGGESTED.map((p) => (
-                  <button key={p} type="button" disabled={busy || notConfigured} onClick={() => send(p)} className="btn btn-secondary min-h-[52px] justify-start whitespace-normal rounded-2xl px-4 py-3 text-left !font-medium leading-snug transition-colors hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-500/10">
+                  <button key={p} type="button" disabled={busy || notConfigured} onClick={() => send(p)} className="btn btn-secondary min-h-[42px] justify-start whitespace-normal rounded-xl px-2.5 py-2 text-left text-xs !font-medium leading-snug transition-colors hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-500/10">
                     {p}
                   </button>
                 ))}
@@ -489,6 +499,19 @@ export default function AiAssistant() {
         </div>
       </div>
 
+      {personalDataOpen && (
+        <Modal title={tr('Personal data & privacy')} onClose={() => setPersonalDataOpen(false)}>
+          <div className="space-y-3">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {tr('Choose which personal data categories to share. Changes are only made after you confirm them.')}
+            </p>
+            <AiContextSelector
+              categories={contextCategories}
+              onChange={setContextCategories}
+            />
+          </div>
+        </Modal>
+      )}
       {historyOpen && <Modal title={tr('Conversations')} onClose={() => setHistoryOpen(false)}>{list}</Modal>}
 
       {renaming && (
