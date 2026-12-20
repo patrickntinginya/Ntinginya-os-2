@@ -353,7 +353,7 @@ export default function AiAssistant() {
     <div className="premium-page premium-ai-page md:flex md:gap-6">
       <aside className="premium-ai-history hidden w-64 shrink-0 md:block" aria-label={tr('Conversations')}>{list}</aside>
 
-      <div className="premium-ai-workspace flex min-h-[calc(100dvh-11rem)] min-w-0 flex-1 flex-col md:min-h-[calc(100dvh-8rem)]">
+      <div className="premium-ai-workspace jarvis-workspace flex min-h-[calc(100dvh-11rem)] min-w-0 flex-1 flex-col md:min-h-[calc(100dvh-8rem)]">
         <PageHeader
           title={tr('AI Assistant')}
           subtitle={active ? active.title : 'Answers can use personal data you choose to share.'}
@@ -379,11 +379,11 @@ export default function AiAssistant() {
 
         <div className="mb-4"><AiContextSelector categories={contextCategories} onChange={setContextCategories} /></div>
 
-        <div className="flex-1 space-y-3" aria-live="polite">
+        <div className="jarvis-conversation flex-1 space-y-4 rounded-3xl px-2 py-3 sm:px-4" aria-live="polite">
           {loadingConv ? (
             <Spinner />
           ) : messages.length === 0 ? (
-            <div className="premium-ai-welcome mx-auto w-full max-w-3xl rounded-3xl border border-slate-200/80 bg-white/70 px-4 py-7 text-center shadow-sm dark:border-white/10 dark:bg-surface-dark/70 sm:px-6 sm:py-8">
+            <div className="jarvis-welcome mx-auto w-full max-w-3xl rounded-3xl border px-4 py-8 text-center shadow-sm sm:px-6 sm:py-10">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200">
                 <Sparkles size={26} aria-hidden="true" />
               </div>
@@ -401,18 +401,21 @@ export default function AiAssistant() {
             </div>
           ) : (
             messages.map((m) => (
-              <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                <p className={`max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-base leading-relaxed ${
-                  m.role === 'user' ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-slate-200 dark:bg-surface-dark dark:ring-white/10'
-                }`}>
-                  {m.content}
-                </p>
-                {m.via && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr('Answered by {name} because the first AI service was unavailable.', { name: m.via === 'openrouter' ? 'OpenRouter' : 'Gemini' })}</p>}
-                {m.role === 'assistant' && m.audioUrl && voiceOutput && (
-                  <div className="mt-2 w-full max-w-[88%]">
-                    <VoicePlayer src={m.audioUrl} light label={tr('AI-generated voice reply')} />
+              <div key={m.id} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'items-start justify-start'}`}>
+                {m.role !== 'user' && <span className="jarvis-avatar mt-1" aria-label={tr('Ntinginya AI')}><Sparkles size={14} aria-hidden="true" /></span>}
+                <div className="flex min-w-0 max-w-[88%] flex-col">
+                  <div className={`jarvis-bubble max-w-full whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed sm:text-base ${
+                    m.role === 'user' ? 'jarvis-user-bubble' : 'jarvis-ai-bubble'
+                  }`}>
+                    {m.content}
                   </div>
-                )}
+                  {m.via && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr('Answered by {name} because the first AI service was unavailable.', { name: m.via === 'openrouter' ? 'OpenRouter' : 'Gemini' })}</p>}
+                  {m.role === 'assistant' && m.audioUrl && voiceOutput && (
+                    <div className="mt-2 w-full">
+                      <VoicePlayer src={m.audioUrl} light label={tr('AI-generated voice reply')} />
+                    </div>
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -424,7 +427,11 @@ export default function AiAssistant() {
             </div>
           )}
 
-          {busy && <p className="text-sm text-slate-500">{tr('Thinking...')}</p>}
+          {busy && <div className="jarvis-thinking flex items-center gap-2 py-2" role="status">
+            <span className="jarvis-thinking-orb"><Sparkles size={13} /></span>
+            <span>{tr('Thinking...')}</span>
+            <span className="jarvis-thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+          </div>}
           {error && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
               <span className="min-w-0 flex-1">{error}</span>
@@ -441,7 +448,7 @@ export default function AiAssistant() {
           <div ref={endRef} />
         </div>
 
-        <div className="premium-ai-composer sticky bottom-20 mt-4 space-y-2 bg-canvas pt-2 md:bottom-4 dark:bg-canvas-dark">
+        <div className="premium-ai-composer jarvis-composer sticky bottom-20 mt-4 space-y-3 rounded-3xl border p-3 md:bottom-4">
           <div className="premium-ai-controls flex flex-wrap items-center gap-2">
             <VoiceRecorder onSend={sendVoiceRecording} disabled={busy || transcribing || notConfigured} />
 
@@ -471,7 +478,12 @@ export default function AiAssistant() {
 
           <form onSubmit={(e) => { e.preventDefault(); send(input) }} className="flex min-w-0 gap-2">
             <label htmlFor="ai-input" className="sr-only">{tr('Message')}</label>
-            <input id="ai-input" className="input min-w-0 flex-1" placeholder={tr('Ask about your day, money or goals')} maxLength={4000} value={input} onChange={(e) => setInput(e.target.value)} />
+            <textarea id="ai-input" className="input min-h-[48px] min-w-0 flex-1 resize-y rounded-2xl py-3" placeholder={tr('Ask about your day, money or goals')} maxLength={4000} rows={1} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                if (input.trim() && !busy && !notConfigured) send(input)
+              }
+            }} />
             <Button type="submit" disabled={!input.trim() || busy || notConfigured} aria-label={tr('Send')} className="!px-4"><Send size={20} aria-hidden="true" /></Button>
           </form>
         </div>

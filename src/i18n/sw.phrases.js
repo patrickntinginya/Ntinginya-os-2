@@ -1330,4 +1330,5 @@ export default {
   "AI voice could not be generated. Your text reply is still available.": "Sauti ya AI haikuweza kutengenezwa. Jibu lako la maandishi bado linapatikana.",
   "AI-generated voice reply": "Jibu la sauti lililotengenezwa na AI",
   "AI voice returned an invalid audio file.": "AI imerudisha faili la sauti lisilo sahihi.",
+  'Ntinginya AI': 'Ntinginya AI',
 }
