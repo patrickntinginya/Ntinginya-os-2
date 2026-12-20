@@ -5,6 +5,7 @@ dist
 .DS_Store
 
 # Android / Capacitor: the android/ project is generated in CI; never commit build output or signing material.
+/android/
 android/.gradle/
 android/build/
 android/app/build/

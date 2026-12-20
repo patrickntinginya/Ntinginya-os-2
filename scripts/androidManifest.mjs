@@ -22,6 +22,30 @@ ${HOSTS.map((h) => `                <data android:scheme="${SCHEME}" android:hos
 
 export function patchManifest(xml) {
   let out = String(xml)
+
+  // Android 11+ package visibility: discover launcher activities.
+  const launcherQuery = `<intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>`
+
+  if (/<queries\b[\s\S]*?<\/queries>/.test(out)) {
+    const queries = /<queries\b[^>]*>[\s\S]*?<\/queries>/.exec(out)
+    if (!/android\.intent\.action\.MAIN/.test(queries[0]) ||
+        !/android\.intent\.category\.LAUNCHER/.test(queries[0])) {
+      out = out.replace('</queries>', `        ${launcherQuery}\n    </queries>`)
+    }
+  } else {
+    const manifest = /<manifest\b[^>]*>/.exec(out)
+    if (!manifest) throw new Error('AndroidManifest.xml: manifest root not found.')
+    const queries = `
+    <queries>
+        ${launcherQuery}
+    </queries>
+`
+    out = out.slice(0, manifest.index + manifest[0].length) +
+      queries + out.slice(manifest.index + manifest[0].length)
+  }
   const activity = /<activity\b[^>]*android:name="\.MainActivity"[^>]*>/s.exec(out)
   if (!activity) throw new Error('AndroidManifest.xml: MainActivity not found. The Capacitor template may have changed; review scripts/androidManifest.mjs.')
 

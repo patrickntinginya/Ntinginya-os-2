@@ -57,3 +57,28 @@ export function getLocalNotificationsPlugin() {
   pluginPromise ||= import('@capacitor/local-notifications').then(({ LocalNotifications }) => LocalNotifications)
   return pluginPromise
 }
+
+// JARVIS Android app control. Capacitor core is loaded only on native use.
+let jarvisAppControlPromise = null
+
+async function getJarvisAppControlPlugin() {
+  jarvisAppControlPromise ||= import('@capacitor/core').then(({ registerPlugin }) =>
+    registerPlugin('JarvisAppControl')
+  )
+  return jarvisAppControlPromise
+}
+
+export async function getJarvisLaunchableAppsNative() {
+  const plugin = await getJarvisAppControlPlugin()
+  const result = await plugin.getLaunchableApps()
+  return Array.isArray(result?.apps) ? result.apps : []
+}
+
+export async function launchJarvisAppNative(packageName) {
+  if (typeof packageName !== 'string' || !packageName.trim()) {
+    throw new Error('A valid app package name is required.')
+  }
+
+  const plugin = await getJarvisAppControlPlugin()
+  return plugin.launchApp({ packageName: packageName.trim() })
+}

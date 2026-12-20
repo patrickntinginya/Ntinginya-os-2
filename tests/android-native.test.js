@@ -325,7 +325,20 @@ test('manifest patch adds both deep-link hosts, the three permissions, and is id
   assert.match(once, /android.intent.category.BROWSABLE/)
   for (const p of PERMISSIONS) assert.ok(once.includes(`android:name="${p}"`))
   assert.ok(once.includes('android.permission.INTERNET'), 'existing permission kept')
-  assert.equal((once.match(/MAIN/g) || []).length, 1, 'the launcher filter is untouched')
+  assert.equal((once.match(/android.intent.action.MAIN/g) || []).length, 2, 'one activity launcher and one package visibility query')
+  assert.match(once, /<queries>[\s\S]*?android.intent.action.MAIN[\s\S]*?android.intent.category.LAUNCHER[\s\S]*?<\/queries>/)
+  assert.equal((once.match(/android.intent.category.LAUNCHER/g) || []).length, 2, 'existing activity launcher and package query are both retained')
+})
+
+test('manifest patch adds launcher visibility query to an existing queries block', () => {
+  const existing = TEMPLATE.replace(
+    '<application',
+    '<queries>\\n        <package android:name="com.example.existing" />\\n    </queries>\\n    <application'
+  )
+  const once = patchManifest(existing)
+  assert.match(once, /<package android:name="com.example.existing" \/>/)
+  assert.match(once, /<queries>[\s\S]*?android.intent.action.MAIN[\s\S]*?android.intent.category.LAUNCHER[\s\S]*?<\/queries>/)
+  assert.equal(patchManifest(once), once, 'existing queries patch is idempotent')
 })
 
 test('manifest patch adds singleTask when missing, and refuses templates it does not understand', () => {

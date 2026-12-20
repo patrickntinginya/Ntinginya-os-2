@@ -16,6 +16,7 @@ import {
 } from '../services/aiClient'
 import { friendlyError } from '../utils/format'
 import { getLang, localeOf, tr } from '../i18n'
+import { getJarvisLaunchableApps, launchJarvisApp } from '../native/jarvisAppControl'
 
 // Questions that the assistant answers from the user's own data (it never sees anything else).
 const SUGGESTED = [
@@ -77,6 +78,13 @@ export default function AiAssistant() {
   const [renaming, setRenaming] = useState(null)
   const [renameValue, setRenameValue] = useState('')
   const [toDelete, setToDelete] = useState(null)
+  const [appPanelOpen, setAppPanelOpen] = useState(false)
+  const [launchableApps, setLaunchableApps] = useState([])
+  const [appsLoading, setAppsLoading] = useState(false)
+  const [appsError, setAppsError] = useState('')
+  const [appSearch, setAppSearch] = useState('')
+  const [appToLaunch, setAppToLaunch] = useState(null)
+  const [appLaunching, setAppLaunching] = useState(false)
   const endRef = useRef(null)
 
   const isNativePlatform = () => window.Capacitor?.isNativePlatform?.() === true
@@ -340,6 +348,38 @@ export default function AiAssistant() {
     loadConversations()
   }
 
+  const loadLaunchableApps = async () => {
+    setAppsLoading(true)
+    setAppsError('')
+    try {
+      const apps = await getJarvisLaunchableApps()
+      setLaunchableApps(apps)
+      if (apps.length === 0) setAppsError('No launchable apps were found.')
+    } catch (e) {
+      setAppsError(e instanceof Error ? e.message : tr('Could not load installed apps.'))
+    } finally {
+      setAppsLoading(false)
+    }
+  }
+
+  const confirmLaunchApp = async () => {
+    if (!appToLaunch || appLaunching) return
+    setAppLaunching(true)
+    setAppsError('')
+    try {
+      await launchJarvisApp(appToLaunch.packageName)
+      setAppToLaunch(null)
+    } catch (e) {
+      setAppsError(e instanceof Error ? e.message : tr('Could not open this app.'))
+    } finally {
+      setAppLaunching(false)
+    }
+  }
+
+  const filteredLaunchableApps = launchableApps.filter((app) =>
+    app.name.toLowerCase().includes(appSearch.trim().toLowerCase())
+  )
+
   const notConfigured = status && status.reachable && !status.configured
   const unreachable = status && !status.reachable
 
@@ -378,16 +418,83 @@ export default function AiAssistant() {
         )}
         {listError && <div className="mb-4"><ErrorState message={listError} compact /></div>}
 
-        <div className="mb-3 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setPersonalDataOpen(true)}
-              className="btn btn-secondary inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
-            >
-              <ShieldCheck size={16} />
-              {tr('Personal data & privacy')}
-            </button>
-          </div>
+        <div className="mb-3 flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setPersonalDataOpen(true)}
+            className="btn btn-secondary inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
+          >
+            <ShieldCheck size={16} />
+            {tr('Personal data & privacy')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !appPanelOpen
+              setAppPanelOpen(next)
+              if (next && launchableApps.length === 0) loadLaunchableApps()
+            }}
+            className="btn btn-secondary inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
+          >
+            <Sparkles size={16} />
+            {appPanelOpen ? tr('Close apps') : tr('Open apps')}
+          </button>
+        </div>
+
+        {appPanelOpen && (
+          <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-label={tr("App launcher")}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold">{tr("Android apps")}</h3>
+                <p className="text-xs text-slate-500">{tr("Choose an app. JARVIS will ask before opening it.")}</p>
+              </div>
+              <button type="button" className="text-xs font-semibold text-brand-600" onClick={loadLaunchableApps} disabled={appsLoading}>
+                {tr('Refresh')}
+              </button>
+            </div>
+
+            <input
+              type="search"
+              value={appSearch}
+              onChange={(e) => setAppSearch(e.target.value)}
+              placeholder={tr("Search installed apps…")}
+              aria-label={tr("Search installed apps")}
+              className="input mb-3 min-h-[42px] w-full rounded-xl"
+            />
+
+            {appsLoading && <p role="status" className="text-sm text-slate-500">{tr("Loading installed apps…")}</p>}
+            {appsError && <p role="status" className="mb-2 text-sm text-amber-700 dark:text-amber-300">{appsError}</p>}
+
+            {!appsLoading && filteredLaunchableApps.length > 0 && (
+              <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+                {filteredLaunchableApps.map((app) => (
+                  <button
+                    key={app.packageName}
+                    type="button"
+                    onClick={() => setAppToLaunch(app)}
+                    className="min-h-[44px] rounded-xl border border-slate-200 px-3 py-2 text-left text-sm font-medium hover:border-brand-400 hover:bg-brand-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                  >
+                    {app.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {appToLaunch && (
+              <div className="mt-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
+                <p className="text-sm">{tr("Open")} <strong>{appToLaunch.name}</strong>?</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="btn btn-secondary min-h-[40px] flex-1" onClick={() => setAppToLaunch(null)} disabled={appLaunching}>
+                    {tr('Cancel')}
+                  </button>
+                  <button type="button" className="btn btn-primary min-h-[40px] flex-1" onClick={confirmLaunchApp} disabled={appLaunching}>
+                    {appLaunching ? tr('Opening…') : tr('Confirm & open')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="jarvis-conversation flex-1 space-y-4 rounded-3xl px-2 py-3 sm:px-4" aria-live="polite">
           {loadingConv ? (

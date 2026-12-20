@@ -1,13 +1,48 @@
-// Usage (CI and local): node scripts/android-configure.mjs   (run after `npx cap add android` / `npx cap sync android`)
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
 import { patchManifest } from './androidManifest.mjs'
 
-const file = process.argv[2] || 'android/app/src/main/AndroidManifest.xml'
-if (!existsSync(file)) {
-  console.error(`Not found: ${file}. Run "npm run cap:add:android" first.`)
+const root = 'android/app/src/main'
+const packagePath = 'java/com/ntinginya/personallifeos'
+const templatePath = 'scripts/android/com/ntinginya/personallifeos'
+
+const files = ['MainActivity.java', 'JarvisAppControlPlugin.java']
+
+for (const name of files) {
+  const source = join(templatePath, name)
+  const destination = join(root, packagePath, name)
+
+  if (!existsSync(source)) {
+    console.error(`Missing JARVIS Android template: ${source}`)
+    process.exit(1)
+  }
+
+  mkdirSync(dirname(destination), { recursive: true })
+  copyFileSync(source, destination)
+  console.log(`Installed ${destination}`)
+}
+
+const manifest = process.argv[2] || join(root, 'AndroidManifest.xml')
+
+if (!existsSync(manifest)) {
+  console.error(`Not found: ${manifest}. Generate Android first.`)
   process.exit(1)
 }
-const before = readFileSync(file, 'utf8')
+
+const before = readFileSync(manifest, 'utf8')
 const after = patchManifest(before)
-if (after !== before) writeFileSync(file, after)
-console.log(after === before ? 'AndroidManifest.xml already configured.' : 'AndroidManifest.xml configured (deep links + permissions).')
+
+if (after !== before) writeFileSync(manifest, after)
+
+console.log(
+  after === before
+    ? 'AndroidManifest.xml already configured.'
+    : 'AndroidManifest.xml configured.'
+)
+console.log('JARVIS Android native setup complete.')
