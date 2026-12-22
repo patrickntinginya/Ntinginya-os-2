@@ -70,8 +70,23 @@ async function getJarvisAppControlPlugin() {
 
 export async function getJarvisLaunchableAppsNative() {
   const plugin = await getJarvisAppControlPlugin()
-  const result = await plugin.getLaunchableApps()
-  return Array.isArray(result?.apps) ? result.apps : []
+  let timeoutId
+
+  try {
+    const result = await Promise.race([
+      plugin.getLaunchableApps(),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error('Ntinginya App Control timed out after 10 seconds.')),
+          10000
+        )
+      }),
+    ])
+
+    return Array.isArray(result?.apps) ? result.apps : []
+  } finally {
+    clearTimeout(timeoutId)
+  }
 }
 
 export async function launchJarvisAppNative(packageName) {

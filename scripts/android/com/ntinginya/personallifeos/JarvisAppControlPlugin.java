@@ -3,6 +3,7 @@ package com.ntinginya.personallifeos;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.util.Log;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -17,8 +18,11 @@ import java.util.List;
 @CapacitorPlugin(name = "JarvisAppControl")
 public class JarvisAppControlPlugin extends Plugin {
 
+    private static final String TAG = "NtinginyaAppControl";
+
     @PluginMethod
     public void getLaunchableApps(PluginCall call) {
+        Log.d(TAG, "getLaunchableApps request received");
         try {
             PackageManager pm = getContext().getPackageManager();
 
@@ -51,10 +55,12 @@ public class JarvisAppControlPlugin extends Plugin {
                 apps.put(app);
             }
 
+            Log.d(TAG, "Returning " + apps.length() + " launchable apps");
             call.resolve(new JSObject().put("apps", apps));
 
         } catch (Exception e) {
-            call.reject("Unable to read installed apps", e);
+            Log.e(TAG, "Unable to read installed apps", e);
+            call.reject("Unable to read installed apps: " + e.getMessage(), e);
         }
     }
 
